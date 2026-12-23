@@ -535,5 +535,13 @@ function set_addon_fullconfig($name, $array)
     if (!$ret) {
         throw new Exception("配置写入失败");
     }
+    // 插件配置以 include 方式读取，开启 OPcache 后（尤其是 validate_timestamps=0 或
+    // revalidate_freq 较大时）FPM 会继续返回写入前的旧配置，因此落盘成功后立即对目标
+    // 文件做单文件失效。不使用 opcache_reset()，避免整池缓存被清空导致重新编译抖动；
+    // 未启用 OPcache 或被 opcache.restrict_api / disable_functions 限制时静默跳过，
+    // 失效失败不能影响保存结果。
+    if (function_exists('opcache_invalidate') && is_file($file)) {
+        @opcache_invalidate($file, true);
+    }
     return true;
 }
